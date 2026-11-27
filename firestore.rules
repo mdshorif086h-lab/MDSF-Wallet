@@ -1,0 +1,220 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidProfile(data, userId) {
+      return data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 40 &&
+             data.category in ['PERSONAL', 'BUSINESS', 'SHOP', 'FAMILY', 'OTHER'] &&
+             data.currencySymbol is string && data.currencySymbol.size() >= 1 && data.currencySymbol.size() <= 4 &&
+             data.primaryProfile is bool &&
+             (!('pinHash' in data) || (data.pinHash is string && data.pinHash.size() == 64 && data.pinHash.matches('^[a-f0-9]+$'))) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidTransaction(data, userId) {
+      return data.userId == userId &&
+             isValidId(data.profileId) &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 80 &&
+             data.type in ['INCOME', 'EXPENSE', 'SHOPPING', 'SAVING_DEPOSIT', 'SAVING_WITHDRAW', 'DUE_GIVEN', 'DUE_RECEIVED'] &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 40 &&
+             data.amount is number && data.amount >= 0 && data.amount <= 1000000000 &&
+             data.costAmount is number && data.costAmount >= 0 && data.costAmount <= 1000000000 &&
+             data.fundName is string && data.fundName.size() >= 1 && data.fundName.size() <= 40 &&
+             (!('note' in data) || (data.note is string && data.note.size() <= 300)) &&
+             data.itemCount is int && data.itemCount >= 0 && data.itemCount <= 10000 &&
+             data.occurredAtMillis is int && data.occurredAtMillis >= 0 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidShoppingItem(data, userId) {
+      return data.userId == userId &&
+             isValidId(data.profileId) &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 40 &&
+             data.unitPrice is number && data.unitPrice >= 0 && data.unitPrice <= 1000000000 &&
+             data.costPrice is number && data.costPrice >= 0 && data.costPrice <= 1000000000 &&
+             data.quantity is int && data.quantity >= 0 && data.quantity <= 100000 &&
+             data.stockQuantity is int && data.stockQuantity >= 0 && data.stockQuantity <= 1000000 &&
+             data.inCart is bool &&
+             data.purchased is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSavingsGoal(data, userId) {
+      return data.userId == userId &&
+             isValidId(data.profileId) &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 60 &&
+             data.targetAmount is number && data.targetAmount > 0 && data.targetAmount <= 1000000000 &&
+             data.savedAmount is number && data.savedAmount >= 0 && data.savedAmount <= 1000000000 &&
+             data.iconKey in ['VAULT', 'EMERGENCY', 'TRAVEL', 'GADGET', 'HOME', 'EDUCATION'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidFundAccount(data, userId) {
+      return data.userId == userId &&
+             isValidId(data.profileId) &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 40 &&
+             data.fundType in ['CASH', 'MOBILE_BANKING', 'BANK', 'CARD'] &&
+             data.balance is number && data.balance >= -1000000000 && data.balance <= 1000000000 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidDueRecord(data, userId) {
+      return data.userId == userId &&
+             isValidId(data.profileId) &&
+             data.personName is string && data.personName.size() >= 1 && data.personName.size() <= 60 &&
+             (!('phone' in data) || (data.phone is string && data.phone.size() <= 25)) &&
+             data.dueType in ['RECEIVABLE', 'PAYABLE'] &&
+             data.amount is number && data.amount >= 0 && data.amount <= 1000000000 &&
+             data.settled is bool &&
+             (!('note' in data) || (data.note is string && data.note.size() <= 200)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    match /users/{userId} {
+      match /profiles/{profileId} {
+        allow get: if isOwner(userId) && isValidId(profileId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(profileId) &&
+                         incoming().keys().hasAll(['userId', 'name', 'category', 'currencySymbol', 'primaryProfile', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'name', 'category', 'currencySymbol', 'pinHash', 'primaryProfile', 'createdAt', 'updatedAt']) &&
+                         isValidProfile(incoming(), userId);
+        allow update: if isOwner(userId) &&
+                         isValidId(profileId) &&
+                         isValidProfile(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'category', 'currencySymbol', 'pinHash', 'primaryProfile', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(profileId);
+      }
+
+      match /transactions/{transactionId} {
+        allow get: if isOwner(userId) && isValidId(transactionId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(transactionId) &&
+                         incoming().keys().hasAll(['userId', 'profileId', 'title', 'type', 'category', 'amount', 'costAmount', 'fundName', 'itemCount', 'occurredAtMillis', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'profileId', 'title', 'type', 'category', 'amount', 'costAmount', 'fundName', 'note', 'itemCount', 'occurredAtMillis', 'createdAt', 'updatedAt']) &&
+                         isValidTransaction(incoming(), userId);
+        allow update: if isOwner(userId) &&
+                         isValidId(transactionId) &&
+                         isValidTransaction(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().profileId == existing().profileId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'type', 'category', 'amount', 'costAmount', 'fundName', 'note', 'itemCount', 'occurredAtMillis', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(transactionId);
+      }
+
+      match /shoppingItems/{itemId} {
+        allow get: if isOwner(userId) && isValidId(itemId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(itemId) &&
+                         incoming().keys().hasAll(['userId', 'profileId', 'name', 'category', 'unitPrice', 'costPrice', 'quantity', 'stockQuantity', 'inCart', 'purchased', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'profileId', 'name', 'category', 'unitPrice', 'costPrice', 'quantity', 'stockQuantity', 'inCart', 'purchased', 'createdAt', 'updatedAt']) &&
+                         isValidShoppingItem(incoming(), userId);
+        allow update: if isOwner(userId) &&
+                         isValidId(itemId) &&
+                         isValidShoppingItem(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().profileId == existing().profileId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'category', 'unitPrice', 'costPrice', 'quantity', 'stockQuantity', 'inCart', 'purchased', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(itemId);
+      }
+
+      match /savingsGoals/{goalId} {
+        allow get: if isOwner(userId) && isValidId(goalId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(goalId) &&
+                         incoming().keys().hasAll(['userId', 'profileId', 'title', 'targetAmount', 'savedAmount', 'iconKey', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'profileId', 'title', 'targetAmount', 'savedAmount', 'iconKey', 'createdAt', 'updatedAt']) &&
+                         isValidSavingsGoal(incoming(), userId);
+        allow update: if isOwner(userId) &&
+                         isValidId(goalId) &&
+                         isValidSavingsGoal(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().profileId == existing().profileId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'targetAmount', 'savedAmount', 'iconKey', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(goalId);
+      }
+
+      match /funds/{fundId} {
+        allow get: if isOwner(userId) && isValidId(fundId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(fundId) &&
+                         incoming().keys().hasAll(['userId', 'profileId', 'name', 'fundType', 'balance', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'profileId', 'name', 'fundType', 'balance', 'createdAt', 'updatedAt']) &&
+                         isValidFundAccount(incoming(), userId);
+        allow update: if isOwner(userId) &&
+                         isValidId(fundId) &&
+                         isValidFundAccount(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().profileId == existing().profileId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'fundType', 'balance', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(fundId);
+      }
+
+      match /dues/{dueId} {
+        allow get: if isOwner(userId) && isValidId(dueId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(dueId) &&
+                         incoming().keys().hasAll(['userId', 'profileId', 'personName', 'dueType', 'amount', 'settled', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'profileId', 'personName', 'phone', 'dueType', 'amount', 'settled', 'note', 'createdAt', 'updatedAt']) &&
+                         isValidDueRecord(incoming(), userId);
+        allow update: if isOwner(userId) &&
+                         isValidId(dueId) &&
+                         isValidDueRecord(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().profileId == existing().profileId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['personName', 'phone', 'dueType', 'amount', 'settled', 'note', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(dueId);
+      }
+    }
+  }
+}

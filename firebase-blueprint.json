@@ -1,0 +1,156 @@
+{
+  "entities": {
+    "AccountProfile": {
+      "title": "AccountProfile",
+      "description": "An isolated accounting profile (Personal, Business, Shop, Family, or Savings) owned by a user, optionally secured with a 4-digit PIN hash.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Authenticated Firebase UID of the owner." },
+        "name": { "type": "string", "description": "Display name of the profile (1..40 chars)." },
+        "category": {
+          "type": "string",
+          "enum": ["PERSONAL", "BUSINESS", "SHOP", "FAMILY", "OTHER"],
+          "description": "Profile category tag."
+        },
+        "currencySymbol": { "type": "string", "description": "Currency symbol such as ৳, $, €, ₹ (1..4 chars)." },
+        "pinHash": { "type": "string", "description": "Optional SHA-256 hex digest of the 4-digit profile PIN." },
+        "primaryProfile": { "type": "boolean", "description": "Whether this is the default primary profile." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "name", "category", "currencySymbol", "primaryProfile", "createdAt", "updatedAt"]
+    },
+    "LedgerTransaction": {
+      "title": "LedgerTransaction",
+      "description": "A detailed financial transaction record for income, expense, shopping, savings, fund transfer, or due settlement.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Authenticated Firebase UID of the owner." },
+        "profileId": { "type": "string", "description": "ID of the parent AccountProfile." },
+        "title": { "type": "string", "description": "Transaction title or summary (1..80 chars)." },
+        "type": {
+          "type": "string",
+          "enum": ["INCOME", "EXPENSE", "SHOPPING", "SAVING_DEPOSIT", "SAVING_WITHDRAW", "DUE_GIVEN", "DUE_RECEIVED"],
+          "description": "Transaction type."
+        },
+        "category": { "type": "string", "description": "Category label such as Sales, Shopping, Savings, Utilities (1..40 chars)." },
+        "amount": { "type": "number", "description": "Transaction monetary amount (>= 0)." },
+        "costAmount": { "type": "number", "description": "Optional product/order cost for profit margin calculation (>= 0)." },
+        "fundName": { "type": "string", "description": "Wallet or fund name used (e.g., Cash, bKash, Nagad, Bank)." },
+        "note": { "type": "string", "description": "Optional detailed notes or line-item summary (0..300 chars)." },
+        "itemCount": { "type": "integer", "description": "Number of items in the transaction (0..10000)." },
+        "occurredAtMillis": { "type": "integer", "description": "Client epoch millis when transaction occurred." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "profileId", "title", "type", "category", "amount", "costAmount", "fundName", "itemCount", "occurredAtMillis", "createdAt", "updatedAt"]
+    },
+    "ShoppingProductItem": {
+      "title": "ShoppingProductItem",
+      "description": "A shopping list item, POS cart item, or inventory product belonging to a profile.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Authenticated Firebase UID of the owner." },
+        "profileId": { "type": "string", "description": "ID of the parent AccountProfile." },
+        "name": { "type": "string", "description": "Item or product name (1..80 chars)." },
+        "category": { "type": "string", "description": "Item category (1..40 chars)." },
+        "unitPrice": { "type": "number", "description": "Unit selling or shopping price (>= 0)." },
+        "costPrice": { "type": "number", "description": "Unit cost price (>= 0)." },
+        "quantity": { "type": "integer", "description": "Cart or shopping quantity (0..100000)." },
+        "stockQuantity": { "type": "integer", "description": "Available inventory stock count (0..1000000)." },
+        "inCart": { "type": "boolean", "description": "Whether item is currently staged in the shopping/POS cart." },
+        "purchased": { "type": "boolean", "description": "Whether shopping checklist item is marked done." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "profileId", "name", "category", "unitPrice", "costPrice", "quantity", "stockQuantity", "inCart", "purchased", "createdAt", "updatedAt"]
+    },
+    "SavingsGoal": {
+      "title": "SavingsGoal",
+      "description": "A savings vault target for a profile.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Authenticated Firebase UID of the owner." },
+        "profileId": { "type": "string", "description": "ID of the parent AccountProfile." },
+        "title": { "type": "string", "description": "Goal name (1..60 chars)." },
+        "targetAmount": { "type": "number", "description": "Target savings amount (> 0)." },
+        "savedAmount": { "type": "number", "description": "Current accumulated savings (>= 0)." },
+        "iconKey": {
+          "type": "string",
+          "enum": ["VAULT", "EMERGENCY", "TRAVEL", "GADGET", "HOME", "EDUCATION"],
+          "description": "Visual icon identifier."
+        },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "profileId", "title", "targetAmount", "savedAmount", "iconKey", "createdAt", "updatedAt"]
+    },
+    "FundAccount": {
+      "title": "FundAccount",
+      "description": "A wallet or fund account (Cash, Mobile Banking, Bank, Card) inside a profile.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Authenticated Firebase UID of the owner." },
+        "profileId": { "type": "string", "description": "ID of the parent AccountProfile." },
+        "name": { "type": "string", "description": "Account name (1..40 chars)." },
+        "fundType": {
+          "type": "string",
+          "enum": ["CASH", "MOBILE_BANKING", "BANK", "CARD"],
+          "description": "Fund type classification."
+        },
+        "balance": { "type": "number", "description": "Current fund balance." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "profileId", "name", "fundType", "balance", "createdAt", "updatedAt"]
+    },
+    "DueRecord": {
+      "title": "DueRecord",
+      "description": "Receivable or payable due entry for contacts/customers/suppliers.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Authenticated Firebase UID of the owner." },
+        "profileId": { "type": "string", "description": "ID of the parent AccountProfile." },
+        "personName": { "type": "string", "description": "Contact or party name (1..60 chars)." },
+        "phone": { "type": "string", "description": "Optional phone number (0..25 chars)." },
+        "dueType": {
+          "type": "string",
+          "enum": ["RECEIVABLE", "PAYABLE"],
+          "description": "Whether money is owed to the user or owed by the user."
+        },
+        "amount": { "type": "number", "description": "Remaining due amount (>= 0)." },
+        "settled": { "type": "boolean", "description": "Whether the due has been fully settled." },
+        "note": { "type": "string", "description": "Optional note (0..200 chars)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "profileId", "personName", "dueType", "amount", "settled", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/profiles/{profileId}": {
+      "schema": { "$ref": "#/entities/AccountProfile" },
+      "description": "User-owned accounting profiles with optional PIN lock."
+    },
+    "/users/{userId}/transactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/LedgerTransaction" },
+      "description": "All transaction details across shopping, savings, income, expenses, and dues."
+    },
+    "/users/{userId}/shoppingItems/{itemId}": {
+      "schema": { "$ref": "#/entities/ShoppingProductItem" },
+      "description": "Shopping list, POS cart items, and product stock catalog."
+    },
+    "/users/{userId}/savingsGoals/{goalId}": {
+      "schema": { "$ref": "#/entities/SavingsGoal" },
+      "description": "Savings goals and vault balances."
+    },
+    "/users/{userId}/funds/{fundId}": {
+      "schema": { "$ref": "#/entities/FundAccount" },
+      "description": "Cash, mobile banking, bank, and card fund balances."
+    },
+    "/users/{userId}/dues/{dueId}": {
+      "schema": { "$ref": "#/entities/DueRecord" },
+      "description": "Customer/personal receivable and payable due records."
+    }
+  }
+}

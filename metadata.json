@@ -1,0 +1,6 @@
+{
+  "name": "Sapp",
+  "description": "Multi-profile offline accounting, shopping, savings, due ledger, and calculator app with per-profile PIN protection.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
